@@ -3,17 +3,19 @@ entries:
   oblivion-sentinel:
   - apiVersion: v2
     appVersion: 2026.7.29
-    created: "2026-08-06T06:21:24.402056451Z"
+    created: "2026-08-07T02:18:26.402365505Z"
     description: Scan Kubernetes pods by health/time and apply a two-phase remediation,
-      delete bad pods first, uninstall Helm releases later if degradation persists.
-    digest: e39b0e6b9cb42a33b0d1189609f132ccbfab425bb5067c102bcc75b522a70967
-    home: https://tools.itblognote.com/oblivion-sentinel
+      delete bad pods first, uninstall Helm releases later if degradation persists,
+      alert solution for k8s.
+    digest: 13d6252004231d56ef60404d6744ecd5aa710390a54249ec3ee0d4f45c6563dc
+    home: https://yellowbox.itblognote.com/charts
     keywords:
     - cleanup
     - janitor
     - reaper
     - kubernetes
     - helm
+    - nexus
     maintainers:
     - email: thanhphat@itblognote.com
       name: platform-team
@@ -24,7 +26,7 @@ entries:
     version: 2026.7.30
   - apiVersion: v2
     appVersion: 0.0.6
-    created: "2026-08-06T06:21:24.400385935Z"
+    created: "2026-08-07T02:18:26.401206001Z"
     description: Scan Kubernetes pods by health/time and apply a two-phase remediation,
       delete bad pods first, uninstall Helm releases later if degradation persists.
     digest: 0d850f773bc5b18f31ca5b8efa6d6c00693219410a44d22a04182ec6dfd708f8
@@ -46,7 +48,7 @@ entries:
   uptime-kuma:
   - apiVersion: v2
     appVersion: 1.23.17
-    created: "2026-08-06T06:21:24.409037007Z"
+    created: "2026-08-07T02:18:26.408368485Z"
     dependencies:
     - condition: mariadb.enabled
       name: mariadb
@@ -66,4 +68,4 @@ entries:
     urls:
     - https://yellowbox.itblognote.com/charts/uptime-kuma-2.24.0.tgz
     version: 2.24.0
-generated: "2026-08-06T06:21:24.398878009Z"
+generated: "2026-08-07T02:18:26.400095419Z"
