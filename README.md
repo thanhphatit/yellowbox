@@ -21,7 +21,7 @@ The storage structure is standardized using a tiered model to optimize managemen
 .
 ├── .github/
 │   └── workflows/
-│       └── update-dist.yml       # Core Orchestrator (Auto-sync manifests)
+│       └── yellowbox.yml         # Core Orchestrator (Auto-sync manifests)
 ├── bin/                          # Cross-platform binary distribution
 │   ├── <application-id>/         # Application identifier directory
 │   │   ├── darwin-arm64/         # Builds for Apple Silicon (macOS)
@@ -49,19 +49,19 @@ The system supports rapid command-line installation, making it incredibly easy t
 ### 1. For Unix Environments (macOS / Linux)
 Use Bash to install the desired toolset:
 ```bash
-curl -sSL [https://yellowbox.itblognote.com/scripts/install.sh](https://yellowbox.itblognote.com/scripts/install.sh) | bash -s -- <app_name>
+curl -sSL https://yellowbox.itblognote.com/scripts/install.sh | bash -s -- <app_name>
 ```
 
 ### 2. For Windows Environments
 Use PowerShell to perform the installation:
 ```powershell
-$env:APP_NAME='<app_name>'; irm [https://yellowbox.itblognote.com/scripts/install.ps1](https://yellowbox.itblognote.com/scripts/install.ps1) | iex
+$env:APP_NAME='<app_name>'; irm https://yellowbox.itblognote.com/scripts/install.ps1 | iex
 ```
 
 ### 3. Integrating the Helm Repository
 Add YellowBox to your local repository list:
 ```bash
-helm repo add yellowbox [https://yellowbox.itblognote.com/charts/](https://yellowbox.itblognote.com/charts/)
+helm repo add yellowbox https://yellowbox.itblognote.com/charts/
 helm repo update
 ```
 
@@ -73,7 +73,7 @@ The system is designed around a **"Zero Maintenance UI"** philosophy. Administra
 
 ### Adding a New Resource Category (e.g., `plugins/`)
 1. Create a new directory at the root level.
-2. Update the UI identifier (Color, Icon, Title, Description) in the `ui_config` section of the orchestration config file (`.github/workflows/update-dist.yml`).
+2. Update the UI identifier (Color, Icon, Title, Description) in the `ui_config` section of the orchestration config file (`.github/workflows/yellowbox.yml`).
 3. Push the code. The central portal will automatically generate a new Category Card without any HTML intervention.
 
 ### Publishing Binary Applications

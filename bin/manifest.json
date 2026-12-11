@@ -12,12 +12,12 @@
       "name": "cicd-manager",
       "platforms": {
         "linux-amd64": [
-          "terraform-controller",
+          "config-controller",
           "docker-controller",
           "helm-controller",
-          "release-controller",
           "k8s-controller",
-          "config-controller"
+          "release-controller",
+          "terraform-controller"
         ]
       }
     },

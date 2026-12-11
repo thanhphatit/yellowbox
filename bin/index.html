@@ -4,6 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>YellowBox Binary Registry</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/favicons/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicons/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../assets/favicons/favicon-16x16.png">
+    <link rel="icon" href="../assets/favicons/favicon.ico">
+    <link rel="manifest" href="../assets/favicons/site.webmanifest">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
     <style>
@@ -41,203 +46,249 @@
         </header>
 
         <div class="mb-12 relative">
-            <input type="text" id="searchInput" placeholder="Search for tools or files..." 
+            <input type="text" id="searchInput" placeholder="Search for tools or files..."
                    class="w-full bg-slate-900/40 border border-white/10 rounded-2xl py-5 pl-6 pr-6 text-white text-lg placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500/50 shadow-inner">
         </div>
 
-        <div id="tool-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-8"></div>
+        <div id="tool-grid" class="grid grid-cols-1 lg:grid-cols-2 items-start gap-8"></div>
     </main>
 
     <script>
-        const DOMAIN = "https://yellowbox.itblognote.com";
+        const DOMAIN = 'https://yellowbox.itblognote.com';
         let allTools = [];
-        let toolStates = {}; // Stores state for each tool: { 'cicd-manager': { mode: 'install', os: 'unix' } }
+        let filteredTools = [];
+        const toolStates = {};
 
-        async function init() {
-            try {
-                const res = await fetch('manifest.json');
-                const data = await res.json();
-                allTools = data.tools;
-                
-                // Initialize default state for each tool
-                allTools.forEach(t => {
-                    toolStates[t.name] = { mode: 'install', os: 'unix' };
-                });
-                
-                render(allTools);
-            } catch (e) {
-                document.getElementById('tool-grid').innerHTML = `<p class="text-rose-400 text-center col-span-full">Error: manifest.json not found.</p>`;
+        const COPY_ICON_MD = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
+        const COPY_ICON_SM = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>';
+        const CHECK_ICON = '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>';
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function getSupportedPlatforms(tool) {
+            return Object.entries(tool.platforms || {})
+                .filter(([, files]) => Array.isArray(files) && files.length > 0)
+                .map(([platform]) => platform);
+        }
+
+        function getFilesForOS(tool, os) {
+            const platforms = tool.platforms || {};
+            if (os === 'win') {
+                return [...(platforms['windows-amd64'] || [])].sort();
             }
+            const unixSet = new Set([
+                ...(platforms['linux-amd64'] || []),
+                ...(platforms['darwin-arm64'] || [])
+            ]);
+            return Array.from(unixSet).sort();
         }
 
-        function copy(id, btn) {
-            const text = document.getElementById(id).innerText;
-            navigator.clipboard.writeText(text).then(() => {
-                const original = btn.innerHTML;
-                btn.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>`;
-                setTimeout(() => btn.innerHTML = original, 2000);
-            });
-        }
-
-        // Generate the standard command based on OS and Mode
         function getCommand(toolName, fileName = null) {
-            const state = toolStates[toolName];
+            const state = toolStates[toolName] || { mode: 'install', os: 'unix' };
             const isUnix = state.os === 'unix';
-            const isInstall = state.mode === 'install';
-            
-            const scriptFile = isInstall ? 'install' : 'uninstall';
-            
+            const scriptFile = state.mode === 'install' ? 'install' : 'uninstall';
+
             if (isUnix) {
                 const baseCmd = `curl -sSL ${DOMAIN}/scripts/${scriptFile}.sh | bash -s -- ${toolName}`;
                 return fileName ? `${baseCmd} ${fileName}` : baseCmd;
-            } else {
-                // Windows PowerShell Command
-                let envVars = `$env:APP_NAME='${toolName}'; `;
-                if (fileName) envVars += `$env:SPECIFIC_FILE='${fileName}'; `;
-                return `${envVars}irm ${DOMAIN}/scripts/${scriptFile}.ps1 | iex`;
             }
+            let envVars = `$env:APP_NAME='${toolName}'; `;
+            if (fileName) envVars += `$env:SPECIFIC_FILE='${fileName}'; `;
+            return `${envVars}irm ${DOMAIN}/scripts/${scriptFile}.ps1 | iex`;
         }
 
-        // Update UI after state changes
-        function updateUI(toolName) {
-            const card = document.getElementById(`card-${toolName}`);
-            const state = toolStates[toolName];
+        function copyText(text, btn) {
+            if (!navigator.clipboard) return;
+            navigator.clipboard.writeText(text).then(() => {
+                if (!btn.dataset.originalHtml) {
+                    btn.dataset.originalHtml = btn.innerHTML;
+                }
+                if (btn._copyTimer) {
+                    clearTimeout(btn._copyTimer);
+                }
+                btn.innerHTML = CHECK_ICON;
+                btn._copyTimer = setTimeout(() => {
+                    btn.innerHTML = btn.dataset.originalHtml;
+                    btn._copyTimer = null;
+                }, 1800);
+            });
+        }
+
+        function renderCard(tool) {
+            const state = toolStates[tool.name] || { mode: 'install', os: 'unix' };
+            const supportedPlatforms = getSupportedPlatforms(tool);
+            const hasUnix = supportedPlatforms.some(p => p !== 'windows-amd64');
+            const hasWindows = supportedPlatforms.includes('windows-amd64');
+            const displayFiles = getFilesForOS(tool, state.os);
+            const isSuite = displayFiles.length > 1;
             const isInstall = state.mode === 'install';
+            const safeName = escapeHtml(tool.name);
+            const cmdColorClass = isInstall ? 'text-blue-400' : 'text-rose-400';
+            const cmdLabel = isInstall
+                ? `Suite installation command (${state.os}):`
+                : `Suite uninstallation command (${state.os}):`;
 
-            // Update label and main command
-            const label = card.querySelector('.cmd-label');
-            const mainCmd = card.querySelector('.main-cmd');
-            label.innerText = isInstall ? `Suite installation command (${state.os}):` : `Suite uninstallation command (${state.os}):`;
-            mainCmd.innerText = getCommand(toolName);
+            const osSelector = (hasUnix && hasWindows) ? `
+                <div class="flex border border-white/10 rounded-lg overflow-hidden bg-black/40 p-0.5 shrink-0">
+                    <button type="button" data-action="switch-os" data-tool="${safeName}" data-os="unix"
+                            class="${state.os === 'unix' ? 'os-active' : 'text-slate-500 hover:text-slate-300'} px-3 py-1.5 text-[10px] font-bold uppercase rounded-md transition-colors">
+                        Mac/Linux
+                    </button>
+                    <button type="button" data-action="switch-os" data-tool="${safeName}" data-os="win"
+                            class="${state.os === 'win' ? 'os-active' : 'text-slate-500 hover:text-slate-300'} px-3 py-1.5 text-[10px] font-bold uppercase rounded-md transition-colors">
+                        Windows
+                    </button>
+                </div>
+            ` : '';
 
-            // Toggle warning color for uninstall
-            if (!isInstall) {
-                mainCmd.classList.replace('text-blue-400', 'text-rose-400');
-            } else {
-                mainCmd.classList.replace('text-rose-400', 'text-blue-400');
-            }
+            const platformBadges = supportedPlatforms.map(p => `
+                <span class="text-[10px] font-mono text-slate-400 px-2 py-0.5 border border-white/10 rounded-md bg-black/30">${escapeHtml(p)}</span>
+            `).join('');
 
-            // Update sub commands (if it's a Suite)
-            const subCmds = card.querySelectorAll('.sub-cmd');
-            subCmds.forEach(codeEl => {
-                const fileName = codeEl.dataset.file;
-                codeEl.innerText = getCommand(toolName, fileName);
-            });
-        }
-
-        // Switch Install / Uninstall Tab
-        function switchMode(btn, toolName, mode) {
-            toolStates[toolName].mode = mode;
-            btn.parentElement.querySelectorAll('button').forEach(b => {
-                b.classList.remove('tab-active', 'text-blue-500');
-                b.classList.add('text-slate-500');
-            });
-            btn.classList.add('tab-active');
-            btn.classList.remove('text-slate-500');
-            updateUI(toolName);
-        }
-
-        // Switch OS (Mac/Linux vs Windows)
-        function switchOS(btn, toolName, os) {
-            toolStates[toolName].os = os;
-            btn.parentElement.querySelectorAll('button').forEach(b => {
-                b.classList.remove('os-active');
-            });
-            btn.classList.add('os-active');
-            updateUI(toolName);
-        }
-
-        function render(tools) {
-            const grid = document.getElementById('tool-grid');
-            grid.innerHTML = '';
-            tools.forEach((tool) => {
-                // Determine platform (Prioritize unix files for display count, fallback to windows)
-                const unixFiles = tool.platforms['linux-amd64'] || tool.platforms['darwin-arm64'] || [];
-                const winFiles = tool.platforms['windows-amd64'] || [];
-                const hasWindows = winFiles.length > 0;
-                
-                const displayFiles = unixFiles.length > 0 ? unixFiles : winFiles;
-                const isSuite = displayFiles.length > 1;
-
-                const card = document.createElement('div');
-                card.id = `card-${tool.name}`;
-                card.className = 'glass-card rounded-3xl p-8 flex flex-col relative';
-                
-                // OS Selector HTML (Only show if Windows is supported)
-                const osSelector = hasWindows ? `
-                    <div class="absolute top-8 right-8 flex border border-white/10 rounded-lg overflow-hidden bg-black/40 p-0.5">
-                        <button onclick="switchOS(this, '${tool.name}', 'unix')" class="os-active px-3 py-1.5 text-[10px] font-bold uppercase rounded-md transition-colors flex items-center gap-1">
-                            Mac/Linux
-                        </button>
-                        <button onclick="switchOS(this, '${tool.name}', 'win')" class="px-3 py-1.5 text-[10px] font-bold uppercase rounded-md text-slate-500 hover:text-slate-300 transition-colors flex items-center gap-1">
-                            Windows
-                        </button>
-                    </div>
-                ` : `<div class="absolute top-8 right-8 text-[10px] font-bold text-slate-500 uppercase px-3 py-1.5 border border-white/5 rounded-md bg-black/20">Unix Only</div>`;
-
-                let componentsHtml = '';
-                if (isSuite) {
-                    componentsHtml = `
+            let componentsHtml = '';
+            if (isSuite) {
+                componentsHtml = `
                     <div class="pt-6 border-t border-white/5 mt-6">
                         <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Individual Components</p>
                         <div class="grid grid-cols-1 gap-3">
-                            ${displayFiles.map(f => `
-                                <div class="bg-black/40 border border-white/5 rounded-xl p-3 flex items-center justify-between group overflow-hidden">
-                                    <code id="cmd-${tool.name}-${f}" class="sub-cmd font-mono text-[11px] text-slate-400 scrollable custom-scrollbar pr-4" data-file="${f}">
-                                        ${getCommand(tool.name, f)}
-                                    </code>
-                                    <button onclick="copy('cmd-${tool.name}-${f}', this)" class="ml-2 p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-500 hover:text-white transition-all shrink-0 z-10 shadow-lg">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
-                                    </button>
-                                </div>
-                            `).join('')}
+                            ${displayFiles.map(file => {
+                                const cmd = getCommand(tool.name, file);
+                                return `
+                                    <div class="bg-black/40 border border-white/5 rounded-xl p-3 flex items-center justify-between group overflow-hidden">
+                                        <code class="sub-cmd font-mono text-[11px] text-slate-400 scrollable custom-scrollbar pr-4">${escapeHtml(cmd)}</code>
+                                        <button type="button" data-action="copy-cmd" data-cmd="${escapeHtml(cmd)}"
+                                                class="ml-2 p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-500 hover:text-white transition-all shrink-0 z-10 shadow-lg" title="Copy command">
+                                            ${COPY_ICON_SM}
+                                        </button>
+                                    </div>
+                                `;
+                            }).join('')}
                         </div>
-                    </div>`;
-                }
+                    </div>
+                `;
+            }
 
-                card.innerHTML = `
-                    ${osSelector}
-                    <div class="flex items-center justify-between mb-8 pr-24">
-                        <div class="flex items-center space-x-4">
-                            <div class="w-12 h-12 bg-blue-600/10 rounded-xl flex items-center justify-center border border-blue-600/20 text-blue-500 font-black text-xl uppercase">${tool.name.charAt(0)}</div>
-                            <div>
-                                <h3 class="text-xl font-bold text-white tracking-tight uppercase">${tool.name}</h3>
-                                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">${displayFiles.length} Components</p>
+            const mainCmd = getCommand(tool.name);
+            const mainCmdId = `cmd-main-${tool.name}`;
+
+            return `
+                <article id="card-${safeName}" class="glass-card rounded-3xl p-8 flex flex-col relative">
+                    <div class="flex items-start justify-between gap-4 mb-8">
+                        <div class="flex items-center space-x-4 min-w-0">
+                            <div class="w-12 h-12 bg-blue-600/10 rounded-xl flex items-center justify-center border border-blue-600/20 text-blue-500 font-black text-xl uppercase shrink-0">${escapeHtml(tool.name.charAt(0))}</div>
+                            <div class="min-w-0">
+                                <h3 class="text-xl font-bold text-white tracking-tight uppercase truncate">${safeName}</h3>
+                                <p class="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">${displayFiles.length} ${displayFiles.length === 1 ? 'Component' : 'Components'}</p>
+                                <div class="flex flex-wrap gap-1.5 mt-2">${platformBadges}</div>
                             </div>
                         </div>
+                        ${osSelector}
                     </div>
 
                     <div class="flex space-x-6 border-b border-white/5 mb-6">
-                        <button onclick="switchMode(this, '${tool.name}', 'install')" class="pb-3 text-sm font-bold tracking-widest uppercase tab-active transition-all">Install</button>
-                        <button onclick="switchMode(this, '${tool.name}', 'uninstall')" class="pb-3 text-sm font-bold tracking-widest uppercase text-slate-500 hover:text-slate-300 transition-all">Uninstall</button>
+                        <button type="button" data-action="switch-mode" data-tool="${safeName}" data-mode="install"
+                                class="pb-3 text-sm font-bold tracking-widest uppercase transition-all ${isInstall ? 'tab-active' : 'text-slate-500 hover:text-slate-300'}">Install</button>
+                        <button type="button" data-action="switch-mode" data-tool="${safeName}" data-mode="uninstall"
+                                class="pb-3 text-sm font-bold tracking-widest uppercase transition-all ${!isInstall ? 'tab-active' : 'text-slate-500 hover:text-slate-300'}">Uninstall</button>
                     </div>
 
                     <div class="flex-grow overflow-hidden flex flex-col">
                         <div>
-                            <p class="cmd-label text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">Suite installation command (unix):</p>
+                            <p class="cmd-label text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-3">${escapeHtml(cmdLabel)}</p>
                             <div class="bg-black/60 border border-white/5 rounded-xl p-4 flex items-center justify-between group overflow-hidden">
-                                <code id="cmd-main-${tool.name}" class="main-cmd font-mono text-xs text-blue-400 scrollable custom-scrollbar pr-4">
-                                    ${getCommand(tool.name)}
-                                </code>
-                                <button onclick="copy('cmd-main-${tool.name}', this)" class="ml-4 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all shrink-0 z-10 shadow-lg">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                <code id="${escapeHtml(mainCmdId)}" class="main-cmd font-mono text-xs ${cmdColorClass} scrollable custom-scrollbar pr-4">${escapeHtml(mainCmd)}</code>
+                                <button type="button" data-action="copy-target" data-copy-target="${escapeHtml(mainCmdId)}"
+                                        class="ml-4 p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all shrink-0 z-10 shadow-lg" title="Copy command">
+                                    ${COPY_ICON_MD}
                                 </button>
                             </div>
                         </div>
                         ${componentsHtml}
                     </div>
-                `;
-                grid.appendChild(card);
-                
-                // Force UI update on load to map the correct state
-                updateUI(tool.name);
-            });
+                </article>
+            `;
         }
 
-        document.getElementById('searchInput').addEventListener('input', (e) => {
-            const q = e.target.value.toLowerCase();
-            const filtered = allTools.filter(t => t.name.toLowerCase().includes(q) || Object.values(t.platforms).flat().some(f => f.toLowerCase().includes(q)));
-            render(filtered);
+        function render(tools) {
+            const grid = document.getElementById('tool-grid');
+            if (!tools.length) {
+                grid.innerHTML = '<p class="text-slate-400 text-center col-span-full py-12">No matching tools found.</p>';
+                return;
+            }
+            grid.innerHTML = tools.map(renderCard).join('');
+        }
+
+        async function init() {
+            try {
+                const res = await fetch('manifest.json', { cache: 'no-cache' });
+                if (!res.ok) throw new Error('Network response was not ok');
+                const data = await res.json();
+                allTools = data.tools || [];
+
+                allTools.forEach(tool => {
+                    const supported = getSupportedPlatforms(tool);
+                    const hasUnix = supported.some(p => p !== 'windows-amd64');
+                    toolStates[tool.name] = { mode: 'install', os: hasUnix ? 'unix' : 'win' };
+                });
+
+                filteredTools = allTools;
+                render(filteredTools);
+            } catch (error) {
+                console.error('Failed to load manifest.json:', error);
+                document.getElementById('tool-grid').innerHTML = '<p class="text-rose-400 text-center col-span-full">Error: manifest.json not found.</p>';
+            }
+        }
+
+        document.addEventListener('click', (event) => {
+            const actionEl = event.target.closest('[data-action]');
+            if (!actionEl) return;
+
+            const action = actionEl.dataset.action;
+            if (action === 'copy-target') {
+                const targetEl = document.getElementById(actionEl.dataset.copyTarget);
+                if (targetEl) copyText(targetEl.innerText, actionEl);
+                return;
+            }
+
+            if (action === 'copy-cmd') {
+                copyText(actionEl.dataset.cmd, actionEl);
+                return;
+            }
+
+            if (action === 'switch-mode') {
+                const toolName = actionEl.dataset.tool;
+                if (toolStates[toolName]) {
+                    toolStates[toolName].mode = actionEl.dataset.mode;
+                    render(filteredTools);
+                }
+                return;
+            }
+
+            if (action === 'switch-os') {
+                const toolName = actionEl.dataset.tool;
+                if (toolStates[toolName]) {
+                    toolStates[toolName].os = actionEl.dataset.os;
+                    render(filteredTools);
+                }
+            }
+        });
+
+        document.getElementById('searchInput').addEventListener('input', (event) => {
+            const query = event.target.value.trim().toLowerCase();
+            filteredTools = !query
+                ? allTools
+                : allTools.filter(tool =>
+                    tool.name.toLowerCase().includes(query) ||
+                    Object.values(tool.platforms || {}).flat().some(file => file.toLowerCase().includes(query))
+                );
+            render(filteredTools);
         });
 
         init();

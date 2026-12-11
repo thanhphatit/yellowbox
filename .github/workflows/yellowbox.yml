@@ -60,7 +60,12 @@ jobs:
                               for p in sorted(os.listdir(t_path)):
                                   p_path = os.path.join(t_path, p)
                                   if os.path.isdir(p_path):
-                                      t_data["platforms"][p] = [f for f in os.listdir(p_path) if os.path.isfile(os.path.join(p_path, f))]
+                                      files = sorted(
+                                          f for f in os.listdir(p_path)
+                                          if os.path.isfile(os.path.join(p_path, f)) and not f.startswith(".")
+                                      )
+                                      if files:
+                                          t_data["platforms"][p] = files
                               if t_data["platforms"]: cat_manifest["tools"].append(t_data)
                       
                       # Only add to Hub if the directory actually contains files
@@ -84,7 +89,46 @@ jobs:
       - name: Update Helm Index
         run: |
           if [ -d "charts" ]; then
-            helm repo index charts/ --url https://yellowbox.itblognote.com/charts/
+            python3 - <<'PY'
+          import glob, hashlib, os, re, shutil, subprocess, tempfile
+
+          charts_dir = "charts"
+          index_path = os.path.join(charts_dir, "index.yaml")
+          repo_url = "https://yellowbox.itblognote.com/charts/"
+
+          tgz_files = sorted(glob.glob(os.path.join(charts_dir, "*.tgz")))
+          current_digests = {}
+          for path in tgz_files:
+              with open(path, "rb") as f:
+                  current_digests[hashlib.sha256(f.read()).hexdigest()] = path
+
+          if not os.path.isfile(index_path):
+              subprocess.run(["helm", "repo", "index", charts_dir, "--url", repo_url], check=True)
+              raise SystemExit(0)
+
+          with open(index_path, "r", encoding="utf-8") as f:
+              old_index = f.read()
+
+          existing_digests = set(re.findall(r"^\s+digest:\s+([0-9a-f]{64})\s*$", old_index, flags=re.M))
+          added_digests = set(current_digests.keys()) - existing_digests
+          removed_digests = existing_digests - set(current_digests.keys())
+
+          if not added_digests and not removed_digests:
+              print("Helm charts unchanged; skipping index regeneration.")
+              raise SystemExit(0)
+
+          if not removed_digests:
+              with tempfile.TemporaryDirectory() as stage_dir:
+                  for digest in added_digests:
+                      shutil.copy2(current_digests[digest], stage_dir)
+                  subprocess.run(
+                      ["helm", "repo", "index", stage_dir, "--url", repo_url, "--merge", index_path],
+                      check=True,
+                  )
+                  shutil.move(os.path.join(stage_dir, "index.yaml"), index_path)
+          else:
+              subprocess.run(["helm", "repo", "index", charts_dir, "--url", repo_url], check=True)
+          PY
           fi
 
       - name: Sync changes back to Repo
