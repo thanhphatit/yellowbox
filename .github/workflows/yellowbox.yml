@@ -127,7 +127,33 @@ jobs:
                   )
                   shutil.move(os.path.join(stage_dir, "index.yaml"), index_path)
           else:
+              old_created_by_digest = {}
+              for block in re.split(r"(?=^  - )", old_index, flags=re.M):
+                  digest_match = re.search(r"^\s+digest:\s+([0-9a-f]{64})\s*$", block, flags=re.M)
+                  created_match = re.search(r"^(\s+created:\s+.*)$", block, flags=re.M)
+                  if digest_match and created_match:
+                      old_created_by_digest[digest_match.group(1)] = created_match.group(1)
+
               subprocess.run(["helm", "repo", "index", charts_dir, "--url", repo_url], check=True)
+
+              with open(index_path, "r", encoding="utf-8") as f:
+                  new_index = f.read()
+
+              restored_blocks = []
+              for block in re.split(r"(?=^  - )", new_index, flags=re.M):
+                  digest_match = re.search(r"^\s+digest:\s+([0-9a-f]{64})\s*$", block, flags=re.M)
+                  if digest_match and digest_match.group(1) in old_created_by_digest:
+                      block = re.sub(
+                          r"^\s+created:\s+.*$",
+                          old_created_by_digest[digest_match.group(1)],
+                          block,
+                          count=1,
+                          flags=re.M,
+                      )
+                  restored_blocks.append(block)
+
+              with open(index_path, "w", encoding="utf-8") as f:
+                  f.write("".join(restored_blocks))
           PY
           fi
 

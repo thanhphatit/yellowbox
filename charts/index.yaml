@@ -3,7 +3,7 @@ entries:
   oblivion-sentinel:
   - apiVersion: v2
     appVersion: 2026.12.04
-    created: "2026-12-10T15:30:25.06707249Z"
+    created: "2026-12-10T15:30:07Z"
     description: Scan Kubernetes pods by health/time and apply a two-phase remediation,
       delete bad pods first, uninstall Helm releases later if degradation persists,
       alert solution for k8s.
@@ -27,7 +27,7 @@ entries:
     version: 2026.12.04
   - apiVersion: v2
     appVersion: 2026.7.29
-    created: "2026-12-10T15:30:25.06826798Z"
+    created: "2026-08-06T06:21:06Z"
     description: Scan Kubernetes pods by health/time and apply a two-phase remediation,
       delete bad pods first, uninstall Helm releases later if degradation persists,
       alert solution for k8s.
@@ -50,7 +50,7 @@ entries:
     version: 2026.7.30
   - apiVersion: v2
     appVersion: 0.0.6
-    created: "2026-12-10T15:30:25.064513435Z"
+    created: "2025-10-10T10:38:28Z"
     description: Scan Kubernetes pods by health/time and apply a two-phase remediation,
       delete bad pods first, uninstall Helm releases later if degradation persists.
     digest: 0d850f773bc5b18f31ca5b8efa6d6c00693219410a44d22a04182ec6dfd708f8
@@ -72,7 +72,7 @@ entries:
   uptime-kuma:
   - apiVersion: v2
     appVersion: 1.23.17
-    created: "2026-12-10T15:30:25.074820115Z"
+    created: "2026-04-22T16:20:39Z"
     dependencies:
     - condition: mariadb.enabled
       name: mariadb
