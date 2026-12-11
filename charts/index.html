@@ -22,6 +22,9 @@
         }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .cmd-scroll::-webkit-scrollbar { height: 3px; }
+        .cmd-scroll::-webkit-scrollbar-track { background: transparent; }
+        .cmd-scroll::-webkit-scrollbar-thumb { background: rgba(168, 85, 247, 0.3); border-radius: 6px; }
         .version-scroll::-webkit-scrollbar { width: 4px; }
         .version-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); border-radius: 8px; }
         .version-scroll::-webkit-scrollbar-thumb { background: rgba(168, 85, 247, 0.35); border-radius: 8px; }
@@ -55,18 +58,18 @@
             </p>
         </div>
 
-        <section class="mb-16 bg-slate-900/50 rounded-2xl border border-white/10 p-1 lg:p-1.5 backdrop-blur-sm shadow-2xl">
-            <div class="bg-[#0B1120] rounded-xl border border-white/5 p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-                <div>
-                    <h2 class="text-sm font-bold text-purple-400 uppercase tracking-wider mb-2 flex items-center">
-                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
+        <section class="mb-14 bg-slate-900/50 rounded-2xl border border-white/10 p-1 lg:p-1.5 backdrop-blur-sm shadow-2xl">
+            <div class="bg-[#0B1120] rounded-xl border border-white/5 p-6 sm:p-7 flex flex-col gap-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <h2 class="text-sm font-bold text-purple-400 uppercase tracking-wider flex items-center">
+                        <svg class="w-4 h-4 mr-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"></path></svg>
                         Repository Setup
                     </h2>
                     <p class="text-slate-400 text-sm">Run this to register and sync the repository in your local Helm client.</p>
                 </div>
-                <div class="w-full lg:w-auto bg-black/50 border border-white/10 rounded-lg p-1 flex items-center group max-w-full">
-                    <code class="font-mono text-xs sm:text-sm text-emerald-400 px-4 py-2 overflow-x-auto no-scrollbar whitespace-nowrap" id="repo-cmd">helm repo add yellowbox https://yellowbox.itblognote.com/charts/ && helm repo update</code>
-                    <button type="button" data-copy-target="repo-cmd" class="ml-2 p-2 rounded-md bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition shrink-0" title="Copy command">
+                <div class="w-full bg-black/50 border border-white/10 rounded-lg p-1.5 flex items-center justify-between gap-2">
+                    <code class="font-mono text-xs sm:text-sm text-emerald-400 px-3 py-1.5 overflow-x-auto cmd-scroll whitespace-nowrap" id="repo-cmd">helm repo add yellowbox https://yellowbox.itblognote.com/charts/ && helm repo update</code>
+                    <button type="button" data-copy-target="repo-cmd" class="p-2 rounded-md bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition shrink-0" title="Copy command">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
                     </button>
                 </div>
@@ -172,8 +175,8 @@
         }
 
         function getSelectedEntry(chart) {
-            const activeVer = selectedVersions[chart.name];
-            return chart.versions.find(v => v.version === activeVer) || chart.latest;
+            const activeVer = String(selectedVersions[chart.name] ?? '');
+            return chart.versions.find(v => String(v.version ?? '') === activeVer) || chart.latest;
         }
 
         function renderCharts(chartsToRender) {
@@ -192,33 +195,35 @@
             noResultsDiv.classList.add('hidden');
             const cardsHtml = chartsToRender.map((chart, index) => {
                 const selected = getSelectedEntry(chart);
+                const selectedVersionStr = String(selected.version ?? '');
                 const isExpanded = expandedCharts.has(chart.name);
                 const versionCount = chart.versions.length;
                 const versionLabel = versionCount === 1 ? '1 version' : `${versionCount} versions`;
                 const iconUrl = safeUrl(selected.icon || chart.latest.icon);
                 const safeName = escapeHtml(chart.name);
-                const safeVersion = escapeHtml(selected.version);
-                const safeAppVer = selected.appVersion ? `<span class="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider">App v${escapeHtml(selected.appVersion)}</span>` : '';
-                const installCmd = getInstallCmd(chart.name, selected.version);
+                const safeVersion = escapeHtml(selectedVersionStr);
+                const safeAppVer = selected.appVersion ? `<span class="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider whitespace-nowrap">App v${escapeHtml(selected.appVersion)}</span>` : '';
+                const installCmd = getInstallCmd(chart.name, selectedVersionStr);
                 const cmdId = `install-cmd-${index}`;
 
                 const iconMarkup = iconUrl
-                    ? `<img src="${escapeHtml(iconUrl)}" alt="${safeName}" class="w-8 h-8 object-contain rounded" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');"><span class="hidden text-xl font-bold text-white uppercase">${escapeHtml(chart.name.charAt(0))}</span>`
-                    : `<span class="text-xl font-bold text-white uppercase">${escapeHtml(chart.name.charAt(0))}</span>`;
+                    ? `<img src="${escapeHtml(iconUrl)}" alt="${safeName}" class="w-7 h-7 object-contain rounded" onerror="this.classList.add('hidden');this.nextElementSibling.classList.remove('hidden');"><span class="hidden text-lg font-bold text-white uppercase">${escapeHtml(chart.name.charAt(0))}</span>`
+                    : `<span class="text-lg font-bold text-white uppercase">${escapeHtml(chart.name.charAt(0))}</span>`;
 
                 const versionRowsHtml = chart.versions.map((v, vIdx) => {
-                    const isSelected = v.version === selected.version;
+                    const verStr = String(v.version ?? '');
+                    const isSelected = verStr === selectedVersionStr;
                     const isLatest = vIdx === 0;
                     const createdDate = formatDate(v.created);
                     const downloadHref = safeUrl(Array.isArray(v.urls) ? v.urls[0] : '');
-                    const verCmd = getInstallCmd(chart.name, v.version);
+                    const verCmd = getInstallCmd(chart.name, verStr);
 
                     return `
-                        <div data-action="select-version" data-chart="${safeName}" data-version="${escapeHtml(v.version)}"
+                        <div data-action="select-version" data-chart="${safeName}" data-version="${escapeHtml(verStr)}"
                              class="flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer transition rounded-lg ${isSelected ? 'bg-purple-500/15 border border-purple-500/30' : 'hover:bg-white/5 border border-transparent'}">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono text-xs font-semibold ${isSelected ? 'text-purple-300' : 'text-white'}">v${escapeHtml(v.version)}</span>
+                                    <span class="font-mono text-xs font-semibold ${isSelected ? 'text-purple-300' : 'text-white'}">v${escapeHtml(verStr)}</span>
                                     ${isLatest ? '<span class="bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider">Latest</span>' : ''}
                                     ${v.appVersion ? `<span class="text-[11px] font-mono text-slate-400">App v${escapeHtml(v.appVersion)}</span>` : ''}
                                 </div>
@@ -226,7 +231,7 @@
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 <button type="button" data-action="copy-cmd" data-cmd="${escapeHtml(verCmd)}"
-                                        class="p-1.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition" title="Copy install command for v${escapeHtml(v.version)}">
+                                        class="p-1.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition" title="Copy install command for v${escapeHtml(verStr)}">
                                     ${COPY_ICON}
                                 </button>
                                 ${downloadHref ? `<a href="${escapeHtml(downloadHref)}" download class="p-1.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-purple-300 transition" title="Download chart archive">${DOWNLOAD_ICON}</a>` : ''}
@@ -239,18 +244,12 @@
                     <article class="group bg-slate-900/40 rounded-2xl border border-white/5 p-6 hover:bg-slate-800/60 hover:border-white/10 transition duration-300 relative overflow-hidden">
                         <div class="absolute -right-10 -top-10 w-32 h-32 bg-purple-500/5 rounded-full blur-2xl group-hover:bg-purple-500/10 transition pointer-events-none"></div>
 
-                        <div class="flex items-start justify-between gap-3 mb-5 relative z-10">
-                            <div class="flex items-start gap-4 min-w-0">
-                                <div class="w-12 h-12 bg-slate-800 border border-white/10 rounded-xl flex items-center justify-center shrink-0 shadow-inner overflow-hidden">
+                        <div class="flex items-center justify-between gap-3 mb-4 relative z-10">
+                            <div class="flex items-center gap-3.5 min-w-0">
+                                <div class="w-11 h-11 bg-slate-800 border border-white/10 rounded-xl flex items-center justify-center shrink-0 shadow-inner overflow-hidden">
                                     ${iconMarkup}
                                 </div>
-                                <div class="min-w-0">
-                                    <h3 class="text-lg font-bold text-white group-hover:text-purple-400 transition truncate">${safeName}</h3>
-                                    <div class="flex flex-wrap gap-2 mt-1.5">
-                                        <span class="bg-slate-800 text-slate-300 border border-white/10 px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider">Chart v${safeVersion}</span>
-                                        ${safeAppVer}
-                                    </div>
-                                </div>
+                                <h3 class="text-lg font-bold text-white group-hover:text-purple-400 transition truncate">${safeName}</h3>
                             </div>
                             <button type="button" data-action="toggle-versions" data-chart="${safeName}" aria-expanded="${isExpanded ? 'true' : 'false'}"
                                     class="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${isExpanded ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10 hover:text-white'}">
@@ -259,12 +258,17 @@
                             </button>
                         </div>
 
-                        <p class="text-sm text-slate-400 mb-6 line-clamp-2 relative z-10 min-h-[40px]">${escapeHtml(selected.description || 'No description provided.')}</p>
+                        <div class="flex flex-wrap items-center gap-2 mb-4 relative z-10">
+                            <span class="bg-slate-800 text-slate-300 border border-white/10 px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider whitespace-nowrap">Chart v${safeVersion}</span>
+                            ${safeAppVer}
+                        </div>
+
+                        <p class="text-sm text-slate-400 leading-5 h-10 mb-5 line-clamp-2 relative z-10">${escapeHtml(selected.description || 'No description provided.')}</p>
 
                         <div class="relative z-10">
-                            <div class="bg-black/60 border border-white/5 rounded-lg p-1.5 flex items-center justify-between">
-                                <code id="${cmdId}" class="font-mono text-xs text-slate-300 pl-3 py-2 no-scrollbar overflow-x-auto whitespace-nowrap">${escapeHtml(installCmd)}</code>
-                                <button type="button" data-action="copy-target" data-copy-target="${cmdId}" class="ml-2 p-1.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition shrink-0" title="Copy install command">
+                            <div class="bg-black/60 border border-white/5 rounded-lg p-1.5 flex items-center justify-between gap-2">
+                                <code id="${cmdId}" class="font-mono text-xs text-slate-300 pl-3 py-1.5 cmd-scroll overflow-x-auto whitespace-nowrap">${escapeHtml(installCmd)}</code>
+                                <button type="button" data-action="copy-target" data-copy-target="${cmdId}" class="p-1.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition shrink-0" title="Copy install command">
                                     ${COPY_ICON}
                                 </button>
                             </div>
@@ -316,7 +320,7 @@
                         .filter(([, versions]) => Array.isArray(versions) && versions.length > 0)
                         .map(([name, versions]) => {
                             const chartName = versions[0].name || name;
-                            selectedVersions[chartName] = versions[0].version;
+                            selectedVersions[chartName] = String(versions[0].version ?? '');
                             return {
                                 name: chartName,
                                 latest: versions[0],
